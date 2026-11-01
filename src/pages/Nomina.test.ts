@@ -17,6 +17,7 @@ function state(parcial: Partial<State> = {}): State {
     turnos: [],
     registros: [],
     pagos: [],
+    adelantos: [],
     semanas: [],
     reglas: {
       apertura: { desde: 400, hasta: 1260 },
@@ -56,10 +57,31 @@ describe('calcularPeriodo · pago por empleada', () => {
     expect(ana.min).toBe(0);
     expect(silvia.min).toBe(300);
     expect(pendiente.total).toBe(5000);
+    expect(pendiente.totalNeto).toBe(5000);
     expect(inicioSinPagar(s.pagos, 'e1', '2026-10-01')).toBe('2026-10-23');
     expect(inicioSinPagar(s.pagos, 'e2', '2026-10-01')).toBe('2026-10-01');
     expect(fechasPagadasEmpleada(s.pagos, 'e1').has('2026-10-20')).toBe(true);
     expect(fechasPagadasEmpleada(s.pagos, 'e2').has('2026-10-20')).toBe(false);
+  });
+
+  it('resta adelantos pendientes en neto y totalNeto', () => {
+    const s = state({
+      empleadas: [emp('e2', 'Silvia')],
+      registros: [
+        { id: 'r2', empleadaId: 'e2', fecha: '2026-10-20', tramos: [{ inicio: 480, fin: 780 }], estado: 'confirmado' },
+      ],
+      adelantos: [
+        { id: 'a1', empleadaId: 'e2', montoCent: 3000, saldoCent: 3000, creadoEn: '2026-10-19T10:00:00Z' },
+      ],
+    });
+    const mes = startOfMonth(parseISO('2026-10-01'));
+    const pendiente = calcularPeriodo(s, mes, endOfMonth(mes), true, '2026-10-22');
+    const silvia = pendiente.lineas.find(l => l.e.id === 'e2')!;
+    expect(silvia.importe).toBe(5000);
+    expect(silvia.descuento).toBe(3000);
+    expect(silvia.neto).toBe(2000);
+    expect(pendiente.total).toBe(5000);
+    expect(pendiente.totalNeto).toBe(2000);
   });
 });
 

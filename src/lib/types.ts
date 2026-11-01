@@ -31,8 +31,14 @@ export interface FichajeConfig {
 export interface LineaPago { empleadaId: string; minutos: number; importeCent: number; tarifaCent?: number; recargosCent?: number }
 export interface PeriodoPago {
   id: string; inicio: string; fin: string; etiqueta: string; pagadoEn: string; totalCent: number; lineas: LineaPago[];
+  /** Adelantos restados al entregar este pago (totalCent sigue siendo las horas). */
+  adelantoDescontadoCent?: number;
   /** Solo al crear: limita el pago a estas empleadas. */
   empleadaIds?: string[];
+}
+/** Dinero adelantado; el saldo pendiente se resta al liquidar horas. */
+export interface Adelanto {
+  id: string; empleadaId: string; montoCent: number; saldoCent: number; creadoEn: string; nota?: string | null;
 }
 export interface Semana { lunes: string; publicada: boolean }
 
@@ -51,7 +57,7 @@ export interface Ajustes { recargoDomingoPct: number; recargoFestivoPct: number;
 export interface State {
   version: number;
   empleadas: Empleada[]; plantillas: Plantilla[]; turnos: Turno[]; registros: Registro[];
-  pagos: PeriodoPago[]; semanas: Semana[]; reglas: Reglas; ajustes: Ajustes;
+  pagos: PeriodoPago[]; adelantos: Adelanto[]; semanas: Semana[]; reglas: Reglas; ajustes: Ajustes;
   /** Fichajes de los últimos ~2 meses (se refrescan solos) y su configuración. */
   fichajes: Fichaje[]; fichaje: FichajeConfig;
 }

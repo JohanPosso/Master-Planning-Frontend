@@ -1,5 +1,19 @@
-import type { Ajustes, Empleada, Fichaje, FichajeConfig, PeriodoPago, Perfil, Plantilla, Registro, Reglas, Rol, Semana, State, Turno } from './types';
+import type { Adelanto, Ajustes, Empleada, Fichaje, FichajeConfig, PeriodoPago, Perfil, Plantilla, Registro, Reglas, Rol, Semana, State, Turno } from './types';
 import type { SyncOps } from './sync';
+
+export interface MovimientoApi {
+  id: string;
+  tipo: string;
+  entidad?: string | null;
+  entidadId?: string | null;
+  empleadaId?: string | null;
+  actorTipo?: string;
+  actorId?: string | null;
+  actorNombre?: string | null;
+  resumen: string;
+  detalle?: Record<string, unknown>;
+  creadoEn: string;
+}
 
 /** En desarrollo Vite redirige /api al backend (vite.config.ts). En producción: VITE_API_URL. */
 const BASE = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
@@ -146,6 +160,22 @@ export const api = {
   confirmarDia: (fecha: string, empleadaIds: string[]) => pedir<Registro[]>('POST', '/registros/confirmar-dia', { fecha, empleadaIds }),
 
   pagar: (p: { id: string; inicio: string; fin: string; etiqueta: string; empleadaIds?: string[] }) => pedir<PeriodoPago>('POST', '/pagos', p),
+
+  crearAdelanto: (a: { id: string; empleadaId: string; montoCent: number; nota?: string | null }) =>
+    pedir<Adelanto>('POST', '/adelantos', a),
+  eliminarAdelanto: (id: string) => pedir<void>('DELETE', `/adelantos/${id}`),
+
+  movimientos: (q: { desde?: string; hasta?: string; tipo?: string; empleadaId?: string; limit?: number; offset?: number } = {}) => {
+    const p = new URLSearchParams();
+    if (q.desde) p.set('desde', q.desde);
+    if (q.hasta) p.set('hasta', q.hasta);
+    if (q.tipo) p.set('tipo', q.tipo);
+    if (q.empleadaId) p.set('empleadaId', q.empleadaId);
+    if (q.limit != null) p.set('limit', String(q.limit));
+    if (q.offset != null) p.set('offset', String(q.offset));
+    const qs = p.toString();
+    return pedir<{ total: number; limit: number; offset: number; items: MovimientoApi[] }>('GET', `/movimientos${qs ? `?${qs}` : ''}`);
+  },
 
   guardarPlantilla: (p: Plantilla) => pedir<Plantilla>('PUT', `/plantillas/${p.id}`, p),
   eliminarPlantilla: (id: string) => pedir<void>('DELETE', `/plantillas/${id}`),

@@ -17,6 +17,7 @@ function state(parcial: Partial<State> = {}): State {
     turnos: [],
     registros: [],
     pagos: [],
+    adelantos: [],
     semanas: [],
     reglas: {
       apertura: { desde: 400, hasta: 1260 },
@@ -100,6 +101,25 @@ describe('Flujo: pagar → nuevos días → vuelve a deber', () => {
     const alDiaAna = calcularPeriodo(s, mes, endOfMonth(mes), true, '2026-10-09');
     expect(alDiaAna.lineas.find(l => l.e.id === 'ana')!.min).toBe(0);
     expect(alDiaAna.lineas.find(l => l.e.id === 'silvia')!.min).toBe(120);
+  });
+
+  it('liquidar hasta una fecha pasada deja el resto del mes pendiente', () => {
+    const s = state({
+      registros: [
+        reg('r1', 'ana', '2026-10-28'),
+        reg('r2', 'ana', '2026-10-30'),
+        reg('r3', 'ana', '2026-10-31'),
+      ],
+      pagos: [{
+        id: 'p1', inicio: '2026-10-28', fin: '2026-10-30', etiqueta: 'Ana · hasta 30',
+        pagadoEn: '2026-11-01T10:00:00Z', totalCent: 4000, adelantoDescontadoCent: 0,
+        lineas: [{ empleadaId: 'ana', minutos: 240, importeCent: 4000 }],
+      }],
+    });
+    const mes = startOfMonth(parseISO('2026-10-01'));
+    const tras = calcularPeriodo(s, mes, endOfMonth(mes), true, '2026-10-31');
+    expect(tras.lineas.find(l => l.e.id === 'ana')!.min).toBe(120); // solo el 31
+    expect(inicioSinPagar(s.pagos, 'ana', '2026-10-01')).toBe('2026-10-31');
   });
 
   it('borrar el pago (simulado) restaura el pendiente de esa empleada', () => {

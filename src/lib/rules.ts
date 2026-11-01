@@ -52,6 +52,29 @@ export function inicioSinPagar(pagos: State['pagos'], empleadaId: string, fallba
   return iso(addDays(desdeIso(ultimo), 1));
 }
 
+/** Saldo de adelantos aún no descontado para una empleada. */
+export function saldoAdelantoEmpleada(adelantos: State['adelantos'] | undefined, empleadaId: string): number {
+  return (adelantos ?? []).filter(a => a.empleadaId === empleadaId && a.saldoCent > 0)
+    .reduce((s, a) => s + a.saldoCent, 0);
+}
+
+/** Simula el descuento FIFO al liquidar `importeCent` (preview en UI). */
+export function descontarAdelantos(adelantos: State['adelantos'] | undefined, empleadaId: string, importeCent: number): number {
+  let resto = Math.max(0, importeCent);
+  let descontado = 0;
+  const pendientes = (adelantos ?? [])
+    .filter(a => a.empleadaId === empleadaId && a.saldoCent > 0)
+    .slice()
+    .sort((a, b) => a.creadoEn.localeCompare(b.creadoEn));
+  for (const a of pendientes) {
+    if (resto <= 0) break;
+    const aplica = Math.min(a.saldoCent, resto);
+    descontado += aplica;
+    resto -= aplica;
+  }
+  return descontado;
+}
+
 export function avisosSemana(s: State, lunes: Date): Aviso[] {
   const av: Aviso[] = [];
   const dias = diasSemana(lunes), fechas = dias.map(iso);

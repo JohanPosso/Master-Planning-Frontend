@@ -15,6 +15,17 @@ export const desdeIso = (s: string) => parseISO(s);
 export const lunesDe = (d: Date) => startOfWeek(d, { weekStartsOn: 1 });
 export const diasSemana = (lunes: Date) => Array.from({ length: 7 }, (_, i) => addDays(lunes, i));
 export const fmt = (d: Date, f: string) => format(d, f, { locale: es });
+
+/** Fecha/hora siempre en Europe/Madrid (no depende del reloj del dispositivo). */
+export function fmtMadrid(
+  isoStr: string,
+  opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' },
+): string {
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return isoStr;
+  return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', ...opts }).format(d);
+}
+
 export const minutos = (t: Tramo[] | undefined) => (t ?? []).reduce((a, x) => a + x.fin - x.inicio, 0);
 export const rangoTramos = (t: Tramo[]) => t.map(x => `${hhmm(x.inicio)} – ${hhmm(x.fin)}`).join(' · ');
 export const esDomingo = (fecha: string) => isSunday(parseISO(fecha));

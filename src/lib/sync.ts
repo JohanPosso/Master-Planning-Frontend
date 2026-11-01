@@ -1,4 +1,4 @@
-import type { Ajustes, Fichaje, Empleada, PeriodoPago, Plantilla, Registro, Reglas, Semana, State, Turno } from './types';
+import type { Adelanto, Ajustes, Fichaje, Empleada, PeriodoPago, Plantilla, Registro, Reglas, Semana, State, Turno } from './types';
 
 /**
  * «Deshacer» contra el servidor: se calcula la diferencia entre el estado actual y el anterior
@@ -12,6 +12,7 @@ export interface SyncOps {
   turnos?: Cambios<Turno>;
   registros?: Cambios<Registro>;
   pagos?: Cambios<PeriodoPago>;
+  adelantos?: Cambios<Adelanto>;
   reglas?: Reglas;
   ajustes?: Ajustes;
 }
@@ -37,6 +38,7 @@ export function diffEstado(actual: State, destino: State): SyncOps {
     turnos: diffColeccion(actual.turnos, destino.turnos, porId),
     registros: diffColeccion(actual.registros, destino.registros, porId),
     pagos: diffColeccion(actual.pagos, destino.pagos, porId),
+    adelantos: diffColeccion(actual.adelantos ?? [], destino.adelantos ?? [], porId),
     reglas: igual(actual.reglas, destino.reglas) ? undefined : destino.reglas,
     ajustes: igual(actual.ajustes, destino.ajustes) ? undefined : destino.ajustes
   };

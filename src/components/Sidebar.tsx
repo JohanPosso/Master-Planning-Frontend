@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { CalendarDays, Clock, Euro, Home, LogOut, Moon, MoreHorizontal, SlidersHorizontal, Sun, Users } from 'lucide-react';
+import { CalendarDays, Clock, Euro, History, Home, LogOut, Moon, MoreHorizontal, SlidersHorizontal, Sun, Users } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { useStore } from '../store';
 import { cx } from './ui';
@@ -11,6 +11,7 @@ const NAV = [
   { to: '/horario', label: 'Horario', corto: 'Horario', icon: CalendarDays },
   { to: '/horas', label: 'Registro de horas', corto: 'Horas', icon: Clock },
   { to: '/nomina', label: 'Nómina', corto: 'Nómina', icon: Euro },
+  { to: '/historial', label: 'Historial', corto: 'Historial', icon: History },
   { to: '/equipo', label: 'Equipo', corto: 'Equipo', icon: Users },
   { to: '/ajustes', label: 'Ajustes', corto: 'Ajustes', icon: SlidersHorizontal }
 ];

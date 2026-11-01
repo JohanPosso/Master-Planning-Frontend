@@ -7,6 +7,7 @@ import Inicio from './pages/Inicio';
 import Horario from './pages/Horario';
 import Registro from './pages/Registro';
 import Nomina from './pages/Nomina';
+import Historial from './pages/Historial';
 import Equipo from './pages/Equipo';
 import Ajustes from './pages/Ajustes';
 import Login from './pages/Login';
@@ -24,6 +25,7 @@ function AdminShell() {
           <Route path="/horario" element={<Horario />} />
           <Route path="/horas" element={<Registro />} />
           <Route path="/nomina" element={<Nomina />} />
+          <Route path="/historial" element={<Historial />} />
           <Route path="/equipo" element={<Equipo />} />
           <Route path="/ajustes" element={<Ajustes />} />
           <Route path="*" element={<Navigate to="/" replace />} />

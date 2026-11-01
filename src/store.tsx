@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import type { Empleada, PeriodoPago, Plantilla, Registro, State, Tramo, Turno } from './lib/types';
+import type { Adelanto, Empleada, PeriodoPago, Plantilla, Registro, State, Tramo, Turno } from './lib/types';
 import { api, mensajeError, type EmpleadaWrite } from './lib/api';
 import { aplicarDiaFichajes, diffEstado, fusionarNovedades, sinCambios } from './lib/sync';
 import { addDays } from 'date-fns';
@@ -24,6 +24,9 @@ interface Api {
     guardarRegistro: (r: Omit<Registro, 'id'> & { id?: string }, msg?: string) => void;
     confirmarDia: (fecha: string, empleadaIds: string[]) => void;
     marcarPagado: (p: Omit<PeriodoPago, 'id' | 'pagadoEn'> & { empleadaIds?: string[] }) => void;
+    /** Varias liquidaciones en serie (p. ej. cerrar un mes para todo el equipo). */
+    marcarPagadosLote: (items: Array<Omit<PeriodoPago, 'id' | 'pagadoEn' | 'totalCent' | 'lineas' | 'adelantoDescontadoCent'> & { empleadaIds: string[] }>) => void;
+    crearAdelanto: (a: { empleadaId: string; montoCent: number; nota?: string | null }) => void;
     guardarPlantilla: (p: Plantilla) => void;
     eliminarPlantilla: (id: string) => void;
     setReglas: (r: Partial<State['reglas']>) => void;
@@ -41,6 +44,27 @@ export const useStore = () => { const c = useContext(Ctx); if (!c) throw new Err
 const MAX_HISTORIAL = 50;
 const upsert = <T,>(lista: T[], item: T, mismo: (x: T) => boolean) => lista.some(mismo) ? lista.map(x => mismo(x) ? item : x) : [...lista, item];
 const mismoDia = (r: Pick<Registro, 'empleadaId' | 'fecha'>) => (x: Registro) => x.empleadaId === r.empleadaId && x.fecha === r.fecha;
+
+/** Refleja en local el FIFO de adelantos que aplicó el servidor al liquidar. */
+function aplicarDescuentoAdelantos(adelantos: Adelanto[], pago: PeriodoPago): Adelanto[] {
+  if (!(pago.adelantoDescontadoCent ?? 0)) return adelantos;
+  const porEmp = new Map(pago.lineas.map(l => [l.empleadaId, l.importeCent]));
+  const next = adelantos.map(a => ({ ...a }));
+  for (const [empleadaId, importe] of porEmp) {
+    let resto = importe;
+    const orden = next
+      .map((a, i) => ({ a, i }))
+      .filter(({ a }) => a.empleadaId === empleadaId && a.saldoCent > 0)
+      .sort((x, y) => x.a.creadoEn.localeCompare(y.a.creadoEn));
+    for (const { i } of orden) {
+      if (resto <= 0) break;
+      const aplica = Math.min(next[i].saldoCent, resto);
+      next[i] = { ...next[i], saldoCent: next[i].saldoCent - aplica };
+      resto -= aplica;
+    }
+  }
+  return next;
+}
 
 /**
  * Estado sincronizado con la API.
@@ -66,7 +90,8 @@ function crearMotor(setState: (s: State) => void, setError: (e: string | null) =
 
   const cargar = async () => {
     try {
-      const s = await api.estado();
+      const raw = await api.estado();
+      const s = { ...raw, adelantos: raw.adelantos ?? [] };
       ref.estado = s; setState(s); setError(null);
     } catch (e) {
       if (ref.estado) toast.error(`No se pudo sincronizar: ${mensajeError(e)}`);
@@ -168,8 +193,45 @@ function crearMotor(setState: (s: State) => void, setError: (e: string | null) =
       msg: 'Horas confirmadas'
     })),
     marcarPagado: p => enServidor(() => api.pagar({ id: uid(), inicio: p.inicio, fin: p.fin, etiqueta: p.etiqueta, empleadaIds: p.empleadaIds }), pago => ({
-      mut: s => ({ ...s, pagos: [pago, ...s.pagos.filter(x => x.id !== pago.id)] }),
+      mut: s => ({
+        ...s,
+        pagos: [pago, ...s.pagos.filter(x => x.id !== pago.id)],
+        adelantos: aplicarDescuentoAdelantos(s.adelantos ?? [], pago),
+      }),
       msg: `${p.etiqueta} marcado como pagado`
+    })),
+    marcarPagadosLote: items => {
+      if (!items.length) return;
+      encolar(async () => {
+        const pagos: PeriodoPago[] = [];
+        for (const p of items) {
+          pagos.push(await api.pagar({ id: uid(), inicio: p.inicio, fin: p.fin, etiqueta: p.etiqueta, empleadaIds: p.empleadaIds }));
+        }
+        if (ref.estado) {
+          guardarEnHistorial(ref.estado);
+          aplicar(s => {
+            let next = s;
+            for (const pago of pagos) {
+              next = {
+                ...next,
+                pagos: [pago, ...next.pagos.filter(x => x.id !== pago.id)],
+                adelantos: aplicarDescuentoAdelantos(next.adelantos ?? [], pago),
+              };
+            }
+            return next;
+          });
+        }
+        const netoCent = pagos.reduce((a, p) => a + p.totalCent - (p.adelantoDescontadoCent ?? 0), 0);
+        const netoTxt = `${(netoCent / 100).toFixed(2).replace('.', ',')} €`;
+        const msg = items.length === 1
+          ? `${items[0].etiqueta} marcado como pagado`
+          : `Mes liquidado · ${items.length} empleadas · ${netoTxt}`;
+        toast(msg, conDeshacer);
+      }).catch(e => fallo(e));
+    },
+    crearAdelanto: a => enServidor(() => api.crearAdelanto({ id: uid(), empleadaId: a.empleadaId, montoCent: a.montoCent, nota: a.nota }), adelanto => ({
+      mut: s => ({ ...s, adelantos: [adelanto, ...(s.adelantos ?? [])] }),
+      msg: 'Adelanto registrado'
     })),
     guardarPlantilla: p => optimista(s => ({ ...s, plantillas: upsert(s.plantillas, p, x => x.id === p.id) }), () => api.guardarPlantilla(p), 'Plantilla guardada'),
     eliminarPlantilla: id => optimista(s => ({ ...s, plantillas: s.plantillas.filter(p => p.id !== id) }), () => api.eliminarPlantilla(id), 'Plantilla eliminada'),
