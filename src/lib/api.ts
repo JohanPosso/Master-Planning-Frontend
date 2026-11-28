@@ -95,6 +95,17 @@ export interface PortalNomina {
     excluida: boolean;
     pendientes: string[];
   };
+  /** Todo lo no liquidado hasta hoy, no solo el rango pedido. */
+  adeudado: {
+    minutos: number;
+    recargosCent: number;
+    importeCent: number;
+    adelantoCent: number;
+    netoCent: number;
+    hasta: string;
+    excluida: boolean;
+    pendientes: string[];
+  };
   historico: PeriodoPago[];
 }
 

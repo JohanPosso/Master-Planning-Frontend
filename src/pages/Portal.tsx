@@ -5,7 +5,7 @@ import { Toaster } from 'sonner';
 import { useAuth, mensajeError } from '../lib/auth';
 import { api, type PortalEstado, type PortalNomina } from '../lib/api';
 import { colorVars } from '../lib/theme';
-import { capital, diaIdx, diasSemana, dur, eur, fmt, iso, lunesDe, minutos, rangoSemana, rangoTramos } from '../lib/time';
+import { capital, desdeIso, diaIdx, diasSemana, dur, eur, fmt, iso, lunesDe, minutos, rangoTramos } from '../lib/time';
 import { aplicarTema, type Tema } from '../lib/theme';
 import { ChipBody } from '../components/ShiftChip';
 import { Fichador } from '../components/Fichador';
@@ -54,29 +54,18 @@ export default function Portal() {
   const fechas = useMemo(() => dias.map(iso), [dias]);
   const hoy = iso(new Date());
 
-  const periodoPago = useMemo(() => {
-    if (vista === 'dia') {
-      const f = fechas[dia];
-      return { inicio: f, fin: f, etiqueta: capital(fmt(dias[dia], 'EEEE d MMM')) };
-    }
-    return {
-      inicio: fechas[0],
-      fin: fechas[6],
-      etiqueta: rangoSemana(lunes),
-    };
-  }, [vista, fechas, dia, dias, lunes]);
-
   useEffect(() => {
     if (!estado) return;
     let vivo = true;
     setCargandoNomina(true);
+    const hoy = iso(new Date());
     api
-      .portalNomina(periodoPago.inicio, periodoPago.fin)
+      .portalNomina(hoy, hoy)
       .then((n) => { if (vivo) setNomina(n); })
       .catch((err) => { if (vivo) setError(mensajeError(err)); })
       .finally(() => { if (vivo) setCargandoNomina(false); });
     return () => { vivo = false; };
-  }, [estado, periodoPago.inicio, periodoPago.fin]);
+  }, [estado]);
 
   const emps = estado?.empleadas ?? [];
   const publicada = estado?.semanas.some((s) => s.lunes === iso(lunes)) ?? false;
@@ -322,28 +311,30 @@ export default function Portal() {
       </div>
 
       <section className="border-t border-border px-4 py-4 md:px-6">
-        <h2 className="mb-3 text-base font-semibold">Salario estimado</h2>
+        <h2 className="mb-3 text-base font-semibold">Lo que se te debe</h2>
         {cargandoNomina && !nomina ? (
           <p className="text-sm text-muted">Calculando…</p>
-        ) : nomina ? (
+        ) : nomina?.adeudado ? (
           <div className="mx-auto flex max-w-3xl flex-col gap-3">
             <div className={cx('rounded-xl border border-border bg-surface p-4', cargandoNomina && 'opacity-60')}>
               <div className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted">
-                {periodoPago.etiqueta}
+                Total pendiente · hasta {fmt(desdeIso(nomina.adeudado.hasta), 'd MMM yyyy')}
               </div>
-              {nomina.estimacion.excluida ? (
+              {nomina.adeudado.excluida ? (
                 <p className="text-sm text-muted">No estás incluida en la nómina.</p>
-              ) : nomina.estimacion.minutos === 0 ? (
-                <p className="text-sm text-muted">Sin horas en este periodo del calendario.</p>
+              ) : nomina.adeudado.minutos === 0 ? (
+                <p className="text-sm text-muted">No hay importe pendiente.</p>
               ) : (
                 <>
-                  <div className="text-2xl font-semibold tabular-nums">{eur(nomina.estimacion.importeCent)}</div>
+                  <div className="text-2xl font-semibold tabular-nums">{eur(nomina.adeudado.netoCent)}</div>
                   <div className="mt-1 text-[13px] text-muted">
-                    {dur(nomina.estimacion.minutos)}
-                    {nomina.estimacion.recargosCent > 0 ? ` · recargos ${eur(nomina.estimacion.recargosCent)}` : ''}
+                    {dur(nomina.adeudado.minutos)} sin liquidar
+                    {nomina.adeudado.recargosCent > 0 ? ` · recargos ${eur(nomina.adeudado.recargosCent)}` : ''}
+                    {nomina.adeudado.adelantoCent > 0 ? ` · horas ${eur(nomina.adeudado.importeCent)} − adelanto ${eur(nomina.adeudado.adelantoCent)}` : ''}
                   </div>
-                  {nomina.estimacion.pendientes.length > 0 && (
-                    <p className="mt-2 text-[12px] text-warn-fg">Hay días sin confirmar; el importe puede cambiar.</p>
+                  <p className="mt-2 text-[12px] text-muted">Incluye todas las semanas no pagadas, no solo la que estás viendo.</p>
+                  {nomina.adeudado.pendientes.length > 0 && (
+                    <p className="mt-1 text-[12px] text-warn-fg">Hay días sin confirmar; el total puede cambiar.</p>
                   )}
                 </>
               )}
